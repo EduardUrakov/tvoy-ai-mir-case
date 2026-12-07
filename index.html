@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Твой AI Мир — вертикальные ролики из вашего материала</title>
+<meta name="description" content="Как устроен сервис сборки вертикальных роликов из отснятки заказчика: процесс, что уже работает, плюсы и развитие.">
+<style>
+  /*
+   * Кейс для показа заказчику. Собран одним файлом без внешних зависимостей:
+   * шрифты системные, видео лежат рядом в репозитории — страница открывается
+   * с телефона так же, как с десктопа, и не падает, если у смотрющего нет сети.
+   *
+   * Правило по содержанию: в текст попало только то, что можно показать или
+   * назвать источником. Цен нет — они не утверждены; обещаний «демо-доступ» нет,
+   * потому что публичного демо не существует.
+   */
+  :root{
+    --bg:#0b0b0c; --panel:#141315; --panel-2:#1b1a1d; --line:#2b2825;
+    --ink:#ffffff; --muted:#b3aca2; --dim:#8b857d;
+    --accent:#e8481c; --accent-hover:#f25a2d; --accent-deep:#c43a12;
+    --ok:#3ecf8e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
+    font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  section{padding:72px 0;border-top:1px solid var(--line)}
+  section:first-of-type{border-top:0}
+
+  /* герой */
+  .hero{padding:84px 0 64px;background:
+    radial-gradient(1100px 460px at 12% -8%,rgba(232,72,28,.22),transparent 60%),
+    radial-gradient(760px 420px at 92% 4%,rgba(232,72,28,.10),transparent 62%)}
+  .kicker{display:inline-block;background:var(--accent);color:#0b0b0c;font-weight:700;
+    font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:6px 13px;border-radius:4px}
+  h1{font-size:clamp(30px,6.4vw,54px);line-height:1.06;font-weight:700;letter-spacing:-.02em;margin:20px 0 16px}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lead{font-size:clamp(17px,2.4vw,21px);color:var(--muted);max-width:760px}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+  .chip{border:1px solid var(--line);background:var(--panel);color:var(--muted);
+    font-size:14px;padding:8px 13px;border-radius:999px}
+  .chip b{color:var(--ink);font-weight:600}
+
+  h2{font-size:clamp(23px,4.2vw,34px);line-height:1.14;font-weight:700;letter-spacing:-.015em;margin-bottom:14px}
+  h3{font-size:19px;font-weight:700;margin-bottom:6px}
+  .sub{color:var(--muted);max-width:780px;margin-bottom:34px}
+  p+p{margin-top:12px}
+
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+  .card.accent{border-color:rgba(232,72,28,.55)}
+  .card p{color:var(--muted);font-size:16px}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;
+    border-radius:8px;background:rgba(232,72,28,.16);color:var(--accent);font-weight:700;font-size:15px;margin-bottom:12px}
+
+  /* шаги */
+  .steps{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+  .step{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:12px;padding:18px 20px}
+  .step b{display:block;font-size:17px;margin-bottom:6px}
+  .step span{color:var(--muted);font-size:15px}
+
+  /* примеры */
+  .reels{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(272px,1fr))}
+  figure{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  video{display:block;width:100%;aspect-ratio:9/16;max-height:640px;background:#000;object-fit:cover}
+  figcaption{padding:16px 18px 18px}
+  figcaption b{display:block;font-size:17px;margin-bottom:4px}
+  figcaption span{color:var(--dim);font-size:14px;line-height:1.45;display:block;margin-top:8px}
+
+  /* таблицы-списки */
+  ul.clean{list-style:none;display:grid;gap:12px}
+  ul.clean li{position:relative;padding-left:30px;color:var(--muted)}
+  ul.clean li b{color:var(--ink);font-weight:600}
+  ul.clean li::before{content:"";position:absolute;left:0;top:.5em;width:16px;height:16px;
+    border-radius:5px;background:rgba(62,207,142,.16);border:1px solid rgba(62,207,142,.5)}
+  ul.honest li::before{background:rgba(139,133,125,.16);border-color:rgba(139,133,125,.5)}
+
+  table{width:100%;border-collapse:collapse;margin-top:8px}
+  th,td{text-align:left;padding:13px 14px;border-bottom:1px solid var(--line);font-size:16px;vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:14px;letter-spacing:.04em;text-transform:uppercase}
+  td b{color:var(--ink)}
+  td{color:var(--muted)}
+  .tbl{overflow-x:auto}
+
+  /* честный блок */
+  .notice{background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:12px;padding:20px 22px;margin-top:26px}
+  .notice b{display:block;margin-bottom:6px}
+  .notice p{color:var(--muted);font-size:15px}
+
+  /* контакты */
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+  .btn{display:inline-block;background:var(--accent);color:#0b0b0c;font-weight:700;text-decoration:none;
+    padding:13px 22px;border-radius:10px;transition:background .16s ease,transform .16s ease}
+  .btn:hover,.btn:focus-visible{background:var(--accent-hover);transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost:hover{border-color:var(--accent);color:var(--accent-hover)}
+  .fill{color:var(--accent);font-weight:600}
+
+  footer{padding:34px 0 54px;color:var(--dim);font-size:14px;border-top:1px solid var(--line)}
+  a{color:var(--accent-hover)}
+  @media (max-width:560px){
+    body{font-size:16px}
+    section{padding:56px 0}
+    .hero{padding:60px 0 48px}
+    video{max-height:520px}
+  }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="kicker">кейс · видеопродакшн на потоке</span>
+    <h1>Вертикальные ролики <em>из того, что у вас уже снято</em></h1>
+    <p class="lead">«Твой AI Мир» — сервис сборки коротких видео из отснятки заказчика. Вы присылаете
+      материал, который и так лежит на телефоне или в диске, — получаете готовые Reels, Shorts
+      и клипы для мессенджеров: с субтитрами, выровненным звуком и финальной плашкой.</p>
+    <div class="hero-meta">
+      <span class="chip">формат <b>9:16 · 720×1280</b></span>
+      <span class="chip">длина <b>15–45 секунд</b></span>
+      <span class="chip">звук <b>−14 LUFS</b> под площадки</span>
+      <span class="chip">музыка <b>по свободной лицензии</b></span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section id="about">
+  <div class="wrap">
+    <h2>О чём этот сервис</h2>
+    <p class="sub">Не генерация видео «с нуля из воздуха», а работа с вашим реальным материалом.
+      Это принципиально: нейросеть красиво нарисует абстракцию, но не знает, как выглядит ваш
+      зал, ваш товар и ваш мастер.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Что принимает на вход</h3>
+        <p>Любая отснятка: вертикальные и горизонтальные видео с телефона, фото, съёмка зала,
+        процесса, товара, выдачи заказа, мероприятия. Количество и качество исходников — не проблема,
+        а рабочий материал.</p>
+      </div>
+      <div class="card">
+        <h3>Что отдаёт на выходе</h3>
+        <p>Готовый файл MP4 720×1280 со звуком, собранный под конкретную площадку и под её лимит
+        по весу. Плюс — та же сборка в другом разрешении, если ролик идёт ещё и на сайт.</p>
+      </div>
+      <div class="card accent">
+        <h3>Что главное меняется</h3>
+        <p>У вас перестаёт быть пауза «есть съёмка, но нет контента». Ролик собирается из того,
+        что уже снято, — без новой съёмки, без монтажёра в штате, без агентства.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <h2>Зачем создан</h2>
+    <p class="sub">Сервис вырос из замера рынка, а не из идеи «сделаем платформу». Вот что
+      обнаружилось при разговорах с владельцами заведений, производств и SMM-агентствами.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Материал есть, роликов нет</h3>
+        <p>Снимают все — на телефон, на выдаче, на экскурсии. И всё это лежит папкой, потому что
+        собирать из этого контент некому.</p>
+      </div>
+      <div class="card">
+        <h3>Агентство — это другой бюджет</h3>
+        <p>Пакет ведения у агентств начинается там, где малому бизнесу проще не начинать. А ролик
+        по факту нужен один, на этой неделе.</p>
+      </div>
+      <div class="card">
+        <h3>Нейросети решают не ту задачу</h3>
+        <p>Генераторы умеют делать красивое «ни о чём». Они не покажут ваш пункт выдачи, ваш цех
+        и вашу примерочную — то, за чем приходит клиент.</p>
+      </div>
+      <div class="card">
+        <h3>Ручной монтаж не масштабируется</h3>
+        <p>Один ролик — это вечер. Десять — это уже работа на неделю, и именно здесь начинается
+        автоматизация.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>Как устроена работа</h2>
+    <p class="sub">Четыре шага. Правки после этого — не «открывать проект и искать слой»,
+      а повторный прогон сборки: он занимает минуты.</p>
+    <div class="steps">
+      <div class="step"><b>1. Вы присылаете материал</b><span>Файлы или ссылка на диск. Отдельно — что показать в первую очередь и куда ролик пойдёт.</span></div>
+      <div class="step"><b>2. Отбор кадров по замеру</b><span>По каждому фрагменту считается резкость; в монтаж идут окна с лучшим показателем, а не «на глаз».</span></div>
+      <div class="step"><b>3. Сборка ролика</b><span>Субтитры, перетекания между планами разной экспозиции, финальная плашка, громкость под стандарты площадок.</span></div>
+      <div class="step"><b>4. Упаковка под площадку</b><span>Двухпроходное кодирование под лимит веса, проверка, что текст читается после пережатия.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="examples">
+  <div class="wrap">
+    <h2>Примеры из реального материала</h2>
+    <p class="sub">Оба ролика собраны из съёмки, которую прислал заказчик. Лица посторонних людей
+      и адреса в кадр не попали — это не украшение, а условие публикации.</p>
+    <div class="reels">
+      <figure>
+        <video src="media/pvz-shablon.mp4" controls playsinline preload="metadata"></video>
+        <figcaption>
+          <b>Пункт выдачи заказов</b>
+          <span>Съёмка зала, стойки, примерочной и кофе-терминала. Город, адрес и часы работы
+          из материала убраны. 15 секунд.</span>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/avrora.mp4" controls playsinline preload="metadata"></video>
+        <figcaption>
+          <b>Домашняя съёмка с характером</b>
+          <span>Любительские видео и фото, местами со смазанной картинкой. Реплики идут плашками
+          от первого лица. 16 секунд.</span>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="notice">
+      <b>Музыка в примерах</b>
+      <p>«Life of Riley» и «Carefree» — Kevin MacLeod (incompetech.com), лицензия
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener">CC BY 4.0</a>.
+      Треки берутся со страницы самого композитора, атрибуция обязательна и всегда передаётся
+      вместе с роликом — у вашего аккаунта не появляется риск по правам.</p>
+    </div>
+  </div>
+</section>
+
+<section id="works">
+  <div class="wrap">
+    <h2>Что уже работает, а не «планируется»</h2>
+    <p class="sub">Список собран по правилу: если пункт нельзя показать или назвать источником,
+      он сюда не попадает.</p>
+    <ul class="clean">
+      <li><b>Воспроизводимая сборка.</b> Ролик собирается скриптом из исходников, поэтому одна и та же задача
+        на новом материале повторяется без ручной пересборки.</li>
+      <li><b>Отбор дублей по измеренной резкости.</b> Кадры ранжируются по энергии рёбер в окне: из смазанных
+        дублей берутся короткие куски, из стабильных — длинные.</li>
+      <li><b>Звук по стандарту площадок.</b> Громкость приводится к −14 LUFS, истинный пик ниже −1,5 дБС,
+        и результат переизмеряется отдельно, а не «по тому, что попросили у фильтра».</li>
+      <li><b>Субтитры из речи.</b> Речь распознаётся двумя моделями; строка не попадает в кадр, если они
+        не сошлись по времени — это отсекает выдуманные фразы на музыкальных паузах.</li>
+      <li><b>Читаемость после пережатия.</b> Плашка проверяется по факту в уже сжатом файле: вес, тёмная
+        подложка и запас по краям кадра, а не «на глаз по исходнику».</li>
+      <li><b>Упаковка под лимиты.</b> Вес считается битрейтом под длительность, а не угадывается: примеры
+        делались под лимит 5 МБ на файловой бирже.</li>
+      <li><b>Лицензионная чистота.</b> Музыка — только со страницы композитора, с обязательной строкой
+        атрибуции, которая передаётся вместе с роликом.</li>
+      <li><b>Приватность как часть процесса.</b> Адреса, города, часы работы и лица посторонних
+        в публикацию не идут; если материала это касается — работа пересобирается.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="pros">
+  <div class="wrap">
+    <h2>Плюсы для заказчика</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Что вы получаете</th><th>Почему это важно</th></tr></thead>
+        <tbody>
+          <tr><td><b>Не нужна новая съёмка</b></td><td>Контент собирается из того, что уже лежит. Съёмка — отдельный разговор и отдельный бюджет, и он вам не обязателен.</td></tr>
+          <tr><td><b>Правка за минуты</b></td><td>Сборка скриптом: «поменяйте вторую плашку» — это повторный прогон, а не пересборка таймлайна и не новый счёт.</td></tr>
+          <tr><td><b>Решения по метрике, а не по вкусу</b></td><td>Кадр выбирается по замеру резкости, звук — по LUFS, текст — по читаемости в уже сжатом файле. Спорить о вкусе не приходится.</td></tr>
+          <tr><td><b>Один человек на весь цикл</b></td><td>От отбора кадров до упаковки под площадку. Без цепочки «монтажёр → дизайнер → звукорежиссёр → аккаунт».</td></tr>
+          <tr><td><b>Нет риска по правам</b></td><td>Музыка по лицензии с атрибуцией, чужие лица и адреса в кадр не попадают.</td></tr>
+          <tr><td><b>Готово под площадку</b></td><td>Вертикаль, вес, битрейт, читаемость субтитров после пережатия — под требования Telegram, WhatsApp, VK и Reels.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <h2>Перспективы</h2>
+    <p class="sub">Порядок работ определяется тем, что приносит заказы, а не тем, что интересно
+      писать. Ниже — то, что уже началось.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Репортажный и экспертный жанр</h3>
+        <p>Самый частый запрос из поля — не «нарезка под музыку», а сборка по речи: десятки минут
+        непрерывной съёмки, из которых нужно вытащить смысл. Расшифровка и субтитры по таймингу
+        уже работают; дальше — автоматическая нарезка по транскрипту.</p>
+      </div>
+      <div class="card">
+        <h3>Библиотека шаблонов по нишам</h3>
+        <p>Пункт выдачи, салон, производство, кафе. Шаблон — это не «та же картинка», а заранее
+        размеченная структура: где хук, где доказательство, где финальная плашка.</p>
+      </div>
+      <div class="card">
+        <h3>Пакет для SMM-агентств</h3>
+        <p>Монтажный цех под брендом агентства: у агентства ведение дорогое, а ролики нужны
+        каждый день. Здесь продаются срок и предсказуемость, а не красота.</p>
+      </div>
+      <div class="card">
+        <h3>Публичная витрина и приём заказов</h3>
+        <p>Сейчас заказ приходит вручную — в переписку или через файловую биржу. Следующий шаг —
+        форма приёма материала и статус сборки, чтобы заказчик видел, на каком этапе его ролик.</p>
+      </div>
+      <div class="card">
+        <h3>Платформа брифа и оценки</h3>
+        <p>Код платформы (бриф → кадры → сборка → лента) написан и обслуживается как продукт.
+        Публично она не развёрнута, и в примерах выше работает не «автопилот», а конвейер
+        с человеком на отборе и на вычитке текста.</p>
+      </div>
+      <div class="card">
+        <h3>Скользящая цена по объёму</h3>
+        <p>Стоимость зависит от количества исходников и длины ролика и называется до старта.
+        При потоке цена за ролик падает — потому что дорожает не монтаж, а первый прогон.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <h2>Чего здесь нет — чтобы не было сюрпризов</h2>
+    <ul class="clean honest">
+      <li><b>Не обещаем генерацию видео с нуля.</b> Продаём сборку из вашего материала. Генераторы —
+        отдельная услуга с другим результатом и другими рисками.</li>
+      <li><b>Не отдаём исходные файлы монтажных программ.</b> Сборка идёт скриптом из ваших исходников,
+        поэтому на выходе — готовый видеофайл, а не проект из монтажки. Если вам нужен именно проект,
+        это отдельная задача, и обсудить её надо до старта.</li>
+      <li><b>Не публикуем прайс до просмотра материала.</b> Смета называется после того, как посмотрен
+        объём исходников, и до начала работ — никаких «потом окажется дороже».</li>
+      <li><b>Не показываем чужие лица, адреса и телефоны.</b> Если в материале есть посторонние или
+        данные заказчика, работа пересобирается без них.</li>
+      <li><b>Не выдаём «нейросеть всё сделает сама».</b> Автоматизированы замеры, сборка, упаковка и
+        распознавание речи; отбор сюжета и вычитка текста остаются за человеком — и это правильно,
+        пока речь о вашем бренде.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="contact">
+  <div class="wrap">
+    <h2>Как начать</h2>
+    <p class="sub">Достаточно одного сообщения и ссылки на материал. Первый ролик делаем на ваших
+      исходниках — чтобы вы смотрели не на чужое портфолио, а на свой монтаж.</p>
+    <div class="cta">
+      <a class="btn" href="https://www.fl.ru/users/eduardurakov/portfolio/">Портфолио на FL.ru</a>
+      <a class="btn ghost" href="#examples">Посмотреть примеры</a>
+    </div>
+    <div class="notice">
+      <b>Контакт для переписки</b>
+      <p><span class="fill">Заполнить перед отправкой заказчику:</span> Telegram / WhatsApp и почту.
+      В этой версии ссылки на мессенджер нет — подставьте свой, иначе первому сообщению неоткуда начаться.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    «Твой AI Мир» — сборка вертикальных роликов из отснятки заказчика. Примеры на странице сделаны
+    из реального материала; музыка — Kevin MacLeod (incompetech.com), CC BY 4.0.
+  </div>
+</footer>
+
+</body>
+</html>
